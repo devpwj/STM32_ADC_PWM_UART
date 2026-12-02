@@ -127,7 +127,6 @@ int main(void)
 
   /* USER CODE BEGIN 1 */
   char msg[96];
-  uint32_t last_h = 0, last_f = 0;
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -158,8 +157,11 @@ int main(void)
     Error_Handler(); /* ADC1->CR2.CAL */
   if (HAL_ADC_Start_DMA(&hadc1, (uint32_t *)adc_buf, BUF_LEN) != HAL_OK)
     Error_Handler();
-  if (HAL_TIM_Base_Start(&htim3) != HAL_OK)
-    Error_Handler(); /* 인터럽트 없이 TRGO 만 사용 (TIM3->CR1.CEN = 1) */
+  __HAL_TIM_CLEAR_FLAG(&htim3, TIM_FLAG_UPDATE);
+  HAL_NVIC_ClearPendingIRQ(TIM3_IRQn);
+
+  if (HAL_TIM_Base_Start_IT(&htim3) != HAL_OK)
+    Error_Handler();
   if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1) != HAL_OK)
     Error_Handler();
   /* USER CODE END 2 */
@@ -336,7 +338,7 @@ static void MX_TIM1_Init(void)
   }
   sConfigOC.OCMode = TIM_OCMODE_PWM1;
   sConfigOC.Pulse = 1600;
-  sConfigOC.OCPolarity = TIM_OCPOLARITY_LOW;
+  sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
   sConfigOC.OCNPolarity = TIM_OCNPOLARITY_HIGH;
   sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
   sConfigOC.OCIdleState = TIM_OCIDLESTATE_RESET;
@@ -473,14 +475,14 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, LD2_Pin | GPIO_PIN_6, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : LD2_Pin */
-  GPIO_InitStruct.Pin = LD2_Pin;
+  /*Configure GPIO pins : LD2_Pin PA6 */
+  GPIO_InitStruct.Pin = LD2_Pin | GPIO_PIN_6;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
@@ -507,6 +509,14 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) /* 뒤 절반이 채워�
     process_half(&adc_buf[BUF_LEN / 2]);
     full_events++;
   }
+}
+// ADC 샘플링 주기 측정용 GPIO 토글
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == TIM3)
+    {
+        HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_6);
+    }
 }
 /* USER CODE END 4 */
 
