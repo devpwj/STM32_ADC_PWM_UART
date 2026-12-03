@@ -21,3 +21,7 @@ Backup/
 
 # Personal documents
 *.pdf
+# Proteus workspace and backups
+*.workspace
+Project Backups/
+.mxproject
